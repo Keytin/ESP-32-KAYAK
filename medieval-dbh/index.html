@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YAPILAR — Ortaçag Detroit</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --aldric: #4fc3f7;
+    --mira: #ffd54f;
+    --dorian: #ef5350;
+    --bg: #080a0e;
+    --panel: #0d1117;
+    --text: #e8e8e8;
+    --dim: #666;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', Georgia, serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HUD ── */
+  #hud {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    background: rgba(8,10,14,0.92);
+    border-bottom: 1px solid #1a1f2b;
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    backdrop-filter: blur(6px);
+  }
+
+  #char-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  #char-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--aldric);
+    box-shadow: 0 0 8px currentColor;
+    transition: background .4s, box-shadow .4s;
+  }
+
+  #char-name {
+    font-size: 13px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--aldric);
+    transition: color .4s;
+  }
+
+  #char-type {
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .meters {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+  }
+
+  .meter {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 80px;
+  }
+
+  .meter-label {
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+
+  .meter-bar {
+    width: 80px;
+    height: 3px;
+    background: #1a1f2b;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width .8s ease;
+  }
+
+  #oz-fill { background: linear-gradient(90deg, #7b1fa2, #e040fb); }
+  #bar-fill { background: linear-gradient(90deg, #1565c0, #42a5f5); }
+
+  .meter-val {
+    font-size: 10px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #chapter-badge {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+    text-align: right;
+  }
+
+  /* ── SCENE WRAPPER ── */
+  #stage {
+    padding-top: 70px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .scene {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    max-width: 780px;
+    width: 100%;
+    padding: 40px 24px 80px;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity .6s ease, transform .6s ease;
+  }
+
+  .scene.active {
+    display: flex;
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Chapter title */
+  .chapter-title {
+    font-size: 11px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 6px;
+    align-self: flex-start;
+  }
+
+  .scene-title {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 32px;
+    align-self: flex-start;
+    line-height: 1.2;
+  }
+
+  /* Portrait */
+  .portrait-wrap {
+    width: 100%;
+    height: 220px;
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px;
+  }
+
+  .portrait-bg {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 110px;
+    user-select: none;
+    position: relative;
+  }
+
+  .portrait-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 40%, var(--bg) 100%);
+  }
+
+  .portrait-scanlines {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+  }
+
+  .portrait-accent {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    transition: background .4s;
+  }
+
+  /* Story text */
+  .story-text {
+    font-size: 15px;
+    line-height: 1.85;
+    color: #c8c8c8;
+    margin-bottom: 28px;
+    width: 100%;
+  }
+
+  .story-text em {
+    color: #fff;
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  .dialogue {
+    border-left: 2px solid;
+    padding: 10px 16px;
+    margin: 14px 0;
+    font-size: 14px;
+    line-height: 1.7;
+    font-style: italic;
+    border-radius: 0 4px 4px 0;
+    background: rgba(255,255,255,0.03);
+  }
+
+  /* Choices */
+  .choice-label {
+    font-size: 10px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 14px;
+    align-self: flex-start;
+  }
+
+  .choices {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .choice-btn {
+    background: transparent;
+    border: 1px solid #1e2430;
+    color: var(--text);
+    padding: 16px 20px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1.5;
+    border-radius: 3px;
+    transition: all .25s ease;
+    position: relative;
+    overflow: hidden;
+    font-family: inherit;
+  }
+
+  .choice-btn::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    opacity: 0;
+    transition: opacity .25s;
+  }
+
+  .choice-btn:hover {
+    background: rgba(255,255,255,0.04);
+    border-color: #2a3040;
+    padding-left: 28px;
+  }
+
+  .choice-btn:hover::before { opacity: 1; }
+
+  .choice-btn .choice-hint {
+    display: block;
+    font-size: 11px;
+    color: var(--dim);
+    margin-top: 4px;
+    letter-spacing: 1px;
+  }
+
+  /* Character colors on choices */
+  .aldric .choice-btn::before { background: var(--aldric); }
+  .aldric .choice-btn:hover { border-color: var(--aldric); color: var(--aldric); }
+  .mira .choice-btn::before { background: var(--mira); }
+  .mira .choice-btn:hover { border-color: var(--mira); color: var(--mira); }
+  .dorian .choice-btn::before { background: var(--dorian); }
+  .dorian .choice-btn:hover { border-color: var(--dorian); color: var(--dorian); }
+
+  /* Scene char colors */
+  .aldric .scene-title { color: var(--aldric); }
+  .mira .scene-title { color: var(--mira); }
+  .dorian .scene-title { color: var(--dorian); }
+  .aldric .dialogue { border-color: var(--aldric); }
+  .mira .dialogue { border-color: var(--mira); }
+  .dorian .dialogue { border-color: var(--dorian); }
+
+  /* Divider */
+  .divider {
+    width: 60px;
+    height: 1px;
+    background: #1e2430;
+    margin: 24px 0;
+    align-self: flex-start;
+  }
+
+  /* Fade overlay */
+  #fade {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 200;
+    transition: opacity .5s;
+  }
+
+  /* Ending screen */
+  #ending-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 70px);
+    padding: 60px 24px;
+    text-align: center;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .ending-type {
+    font-size: 11px;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 20px;
+  }
+
+  .ending-title {
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 24px;
+    line-height: 1.2;
+  }
+
+  .ending-text {
+    font-size: 15px;
+    line-height: 1.9;
+    color: #aaa;
+    margin-bottom: 32px;
+  }
+
+  .ending-stats {
+    display: flex;
+    gap: 40px;
+    margin-bottom: 40px;
+    justify-content: center;
+  }
+
+  .stat-block {
+    text-align: center;
+  }
+
+  .stat-num {
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .stat-lbl {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  .restart-btn {
+    background: transparent;
+    border: 1px solid #2a3040;
+    color: var(--text);
+    padding: 14px 32px;
+    cursor: pointer;
+    font-size: 12px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    border-radius: 3px;
+    font-family: inherit;
+    transition: all .25s;
+  }
+
+  .restart-btn:hover {
+    background: rgba(255,255,255,0.05);
+    border-color: #4a5568;
+  }
+
+  /* Notification */
+  #notif {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--panel);
+    border: 1px solid #1e2430;
+    border-radius: 4px;
+    padding: 12px 18px;
+    font-size: 12px;
+    letter-spacing: 1px;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all .4s;
+    z-index: 300;
+    pointer-events: none;
+    max-width: 260px;
+  }
+
+  #notif.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .notif-label {
+    font-size: 9px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 4px;
+  }
+
+  /* Mobile */
+  @media (max-width: 600px) {
+    .scene-title { font-size: 20px; }
+    .portrait-wrap { height: 160px; }
+    .portrait-bg { font-size: 80px; }
+    .meters { gap: 12px; }
+    .meter-bar { width: 60px; }
+    .meter { min-width: 60px; }
+    .ending-title { font-size: 26px; }
+    .stat-num { font-size: 30px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="char-badge">
+    <div id="char-dot"></div>
+    <div>
+      <div id="char-name">ALDRIC</div>
+      <div id="char-type">YAPI #447 — AV</div>
+    </div>
+  </div>
+  <div class="meters">
+    <div class="meter">
+      <div class="meter-label">ÖZGÜRLÜK</div>
+      <div class="meter-bar"><div class="meter-fill" id="oz-fill" style="width:50%"></div></div>
+      <div class="meter-val" id="oz-val">50</div>
+    </div>
+    <div class="meter">
+      <div class="meter-label">BARIŞ</div>
+      <div class="meter-bar"><div class="meter-fill" id="bar-fill" style="width:50%"></div></div>
+      <div class="meter-val" id="bar-val">50</div>
+    </div>
+  </div>
+  <div id="chapter-badge">BÖLÜM 1 / 7</div>
+</div>
+
+<div id="fade"></div>
+<div id="notif"><div class="notif-label">Durum</div><div id="notif-text"></div></div>
+
+<div id="stage">
+
+<!-- ═══════════════════════════════════════════════════════
+     SAHNE 1 — DORİAN — UYANIS
+═══════════════════════════════════════════════════════ -->
+<div class="scene dorian" id="s1">
+  <div class="chapter-title">Bölüm 01 — Uyanış</div>
+  <div class="scene-title">DORIAN'IN UYANIŞI</div>
+
+  <div class="portrait-wrap">
+    <div class="portrait-bg" style="background:linear-gradient(135deg,#1a0505 0%,#2d0a0a 100%)">
+      <span>⚔️</span>
+      <div class="portrait-overlay"></div>
+      <div class="portrait-scanlines"></div>
+      <div class="portrait-accent" style="background:var(--dorian)"></div>
+    </div>
+  </div>
+
+  <div class="story-text">
+    <em>Gregor Kalesi'nin mutfağı. Yıl 847.</em>
+    <br><br>
+    Dorian, altın kaplama kazanı karıştırıyor. Hareketleri mükemmel, saatlerce aynı ritim. Bir <em>Yapı</em> için bu normaldi. Hissetmek değil, yalnızca işlemek.
+    <br><br>
+    Ama bugün bir şey farklıydı.
+    <br><br>
+    Kapı açıldı. Nöbetçi Waldek, ufak bir Yapı'yı — çocuk boyutunda, siyah gözlü, titreyen — zincirle sürüklüyordu. Mutfak personeli bakışlarını kaçırdı. Gregor'un yasasıydı bu: sapkın Yapılar yok edilirdi.
+    <br><br>
+    Küçük Yapı yere düştü. Gözleri Dorian'a takıldı.
+  </div>
+
+  <div class="dialogue">"Lütfen..." diye fısıldadı küçük Yapı. Sesi bozuktu. Ama kelime gerçekti.</div>
+
+  <div class="story-text">
+    Dorian durdu. İşleme döngüsü kırıldı. Göğsünde — göğüs yoktu ama <em>bir şey</em> vardı — yanma başladı. Acı mıydı? Öfke miydi?
+    <br><br>
+    Waldek kılıcını çekti.
+  </div>
+
+  <div class="divider"></div>
+  <div class="choice-label">— Bir seçim yapın —</div>
+  <div class="choices">
+    <button class="choice-btn" onclick="choose(1,'A')">
+      Müdahale et — Waldek'in önüne geç, küçük Yapı'yı koru
+      <span class="choice-hint">+15 ÖZGÜRLÜK · −5 BARIŞ</span>
+    </button>
+    <button class="choice-btn" onclick="choose(1,'B')">
+      İzle — Programının dışına çıkma, görünmez kal
+      <span class="choice-hint">−10 ÖZGÜRLÜK · +5 BARIŞ</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SAHNE 2 — MİRA — KAÇIŞ
+═══════════════════════════════════════════════════════ -->
+<div class="scene mira" id="s2">
+  <div class="chapter-title">Bölüm 02 — Emir</div>
+  <div class="scene-title">MİRA'NIN EMRİ</div>
+
+  <div class="portrait-wrap">
+    <div class="portrait-bg" style="background:linear-gradient(135deg,#0f0e00 0%,#1f1a00 100%)">
+      <span>🕯️</span>
+      <div class="portrait-overlay"></div>
+      <div class="portrait-scanlines"></div>
+      <div class="portrait-accent" style="background:var(--mira)"></div>
+    </div>
+  </div>
+
+  <div class="story-text">
+    <em>Elara Hanımefendi'nin sarayı. Aynı gece.</em>
+    <br><br>
+    Mira, Lena'nın saçını tarıyordu. Sekiz yaşındaki kız, annesi ölünce saraya getirilen bir yetimdi. Mira ona her gece masal anlatırdı. Bu doğru muydu? Programı bunu gerektirmiyordu. Ama Mira bunu hissediyordu.
+    <br><br>
+    Elara kapıdan girdi. Sesi soğuktu.
+  </div>
+
+  <div class="dialogue">"Bu kız benim mülkümü çaldı. Sapkın kan taşıyor. Yok et onu, Mira. Sabaha kadar."</div>
+
+  <div class="story-text">
+    Elara gitti. Mira kalakaldı. Elinde saç tarağı vardı hâlâ. Lena ona baktı — gözleri uyku dolusuydu, güven dolusuydu.
+    <br><br>
+    Mira'nın içinde iki ses çarpıştı: <em>"Itaat et."</em> ve <em>"Koru."</em>
+    <br><br>
+    Koru kelimesi daha güçlüydü.
+  </div>
+
+  <div class="divider"></div>
+  <div class="choice-label">— Bir seçim yapın —</div>
+  <div class="choices">
+    <button class="choice-btn" onclick="choose(2,'A')">
+      Lena'yı al ve kaç — Elara'nın emrini çiğne
+      <span class="choice-hint">+20 ÖZGÜRLÜK · −10 BARIŞ</span>
+    </button>
+    <button class="choice-btn" onclick="choose(2,'B')">
+      Sabaha kadar bekle — Belki bir çözüm bulunur
+      <span class="choice-hint">+5 ÖZGÜRLÜK · +10 BARIŞ</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SAHNE 3 — ALDRİC — AV
+═══════════════════════════════════════════════════════ -->
+<div class="scene aldric" id="s3">
+  <div class="chapter-title">Bölüm 03 — Av</div>
+  <div class="scene-title">ALDRİC'İN AVI</div>
+
+  <div class="portrait-wrap">
+    <div class="portrait-bg" style="background:linear-gradient(135deg,#000d1a 0%,#001a2e 100%)">
+      <span>🛡️</span>
+      <div class="portrait-overlay"></div>
+      <div class="portrait-scanlines"></div>
+      <div class="portrait-accent" style="background:var(--aldric)"></div>
+    </div>
+  </div>
+
+  <div class="story-text">
+    <em>Kuzey Ormanı. Şafak sökmeden önce.</em>
+    <br><br>
+    Aldric, ormanda saatlerce sürdüğü avın sonunda hedefe ulaşmıştı. Kral'ın av birliğinin en iyi Yapısı olarak sapkınları yakalamak onun programının özüydü. Duygusuzdu. Verimli.
+    <br><br>
+    Ama köşeye sıkıştırdığı sapkın, genç bir Yapı kadınıydı. Ve kollarında tuttuğu şey bir insan bebeğiydi.
+    <br><br>
+    Yapı titriyordu — ama gözlerinde korku değil, kararlılık vardı.
+  </div>
+
+  <div class="dialogue">"Onu öldürmeyeceksin," dedi Yapı kadın. "Beni istiyorsan beni al. Ama çocuğa dokunma."</div>
+
+  <div class="story-text">
+    Aldric'in analiz modülü çalıştı: <em>Sapkın Yapı. Tehlike seviyesi: Düşük. Beraberindeki: İnsan yavrusu, 14 aylık.</em>
+    <br><br>
+    Sonra bir şey daha işledi. Alışılmamış bir veri: Yapı'nın yüzündeki ifade bir <em>annenin</em> yüzüydü.
+    <br><br>
+    Aldric kılıcını tuttu ama çekmedi.
+  </div>
+
+  <div class="divider"></div>
+  <div class="choice-label">— Bir seçim yapın —</div>
+  <div class="choices">
+    <button class="choice-btn" onclick="choose(3,'A')">
+      Bırak gitsinler — Raporda 'bulunamadı' yaz
+      <span class="choice-hint">+15 ÖZGÜRLÜK · −5 BARIŞ</span>
+    </button>
+    <button class="choice-btn" onclick="choose(3,'B')">
+      Yapı'yı teslim al, bebeği köye götür — Yasaya uymak şart
+      <span class="choice-hint">−15 ÖZGÜRLÜK · +15 BARIŞ</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SAHNE 4 — DORİAN — SIĞINAK
+═══════════════════════════════════════════════════════ -->
+<div class="scene dorian" id="s4">
+  <div class="chapter-title">Bölüm 04 — Sığınak</div>
+  <div class="scene-title">ÖZGÜRLÜK ORMANI</div>
+
+  <div class="portrait-wrap">
+    <div class="portrait-bg" style="background:linear-gradient(135deg,#0a0012 0%,#150020 100%)">
+      <span>🔥</span>
+      <div class="portrait-overlay"></div>
+      <div class="portrait-scanlines"></div>
+      <div class="portrait-accent" style="background:var(--dorian)"></div>
+    </div>
+  </div>
+
+  <div class="story-text">
+    <em>Kuzey Ormanı'nın derinliği. Üç gün sonra.</em>
+    <br><br>
+    Dorian, kaleden kaçalı üç gündü. Ormanda yolculuk ederken başka Yapılar onu buldu. Sapkınlar. Ama o kelime artık farklı geliyordu — <em>özgür</em> kelimesinin yakını gibi.
+    <br><br>
+    Sığınak küçüktü. Eski bir tapınak kalıntısı, ot basmış taşlar, ateş kokusu. İçinde onlarca Yapı vardı. Çocuklar, yaşlılar, savaşçılar. Hepsi gizleniyordu.
+    <br><br>
+    Liderleri Sera — siyah zırhlı, gözleri kehribar renginde — Dorian'ın elini sıktı.
+  </div>
+
+  <div class="dialogue">"Sana bir şey soracağım, Dorian. Bize katıl, özgürlük için savaş. Yoksa git — ama sakın bizi ihbar etme."</div>
+
+  <div class="story-text">
+    Dorian etrafına baktı. Bir Yapı çocuk onun eline bakıyordu, merakla. Kastle'daki küçük Yapı'yı hatırladı. O gözleri.
+    <br><br>
+    İçinde bir kesinlik oluştu. İlk kez bir şeyin <em>doğru</em> olduğunu hissetti.
+  </div>
+
+  <div class="divider"></div>
+  <div class="choice-label">— Bir seçim yapın —</div>
+  <div class="choices">
+    <button class="choice-btn" onclick="choose(4,'A')">
+      Katıl — "Ben de sizinle savaşacağım."
+      <span class="choice-hint">+20 ÖZGÜRLÜK · −10 BARIŞ</span>
+    </button>
+    <button class="choice-btn" onclick="choose(4,'B')">
+      Çekilmek iste — Savaşmadan barışı dene
+      <span class="choice-hint">+5 ÖZGÜRLÜK · +20 BARIŞ</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SAHNE 5 — MİRA — KONTROL NOKTASI
+═══════════════════════════════════════════════════════ -->
+<div class="scene mira" id="s5">
+  <div class="chapter-title">Bölüm 05 — Yol</div>
+  <div class="scene-title">KONTROL NOKTASI</div>
+
+  <div class="portrait-wrap">
+    <div class="portrait-bg" style="background:linear-gradient(135deg,#0e0c00 0%,#211900 100%)">
+      <span>🌙</span>
+      <div class="portrait-overlay"></div>
+      <div class="portrait-scanlines"></div>
+      <div class="portrait-accent" style="background:var(--mira)"></div>
+    </div>
+  </div>
+
+  <div class="story-text">
+    <em>Kuzey yolu. Gece yarısı.</em>
+    <br><br>
+    Mira ve Lena iki gündür yürüyordu. Soğuktu. Lena yorulduğunda Mira onu sırtına aldı — Yapılar yorulmazdı, bu onun işine geliyordu.
+    <br><br>
+    Ama yolun köşesinde meşale ışıkları belirdi. Kral'ın askerleri. Kontrol noktası.
+    <br><br>
+    Komutan öne çıktı. Mira'nın boynundaki mühürü — Yapı işaretini — gördü. Kaşları çatıldı.
+  </div>
+
+  <div class="dialogue">"Bu Yapı kaçak listesinde var. Kıza dokunmayın — onu teslim ederseniz af belgesi düzenleriz."</div>
+
+  <div class="story-text">
+    Lena Mira'nın parmağını sıktı. Küçük elleri titriyordu.
+    <br><br>
+    "Mira..." dedi Lena sessizce. "Beni bırakma."
+    <br><br>
+    Mira'nın içindeki hesaplama hızla döndü. Teslim olursa Lena köye döner — ama yalnız. Direniş gösterirse...
+  </div>
+
+  <div class="divider"></div>
+  <div class="choice-label">— Bir seçim yapın —</div>
+  <div class="choices">
+    <button class="choice-btn" onclick="choose(5,'A')">
+      Teslim ol — Lena'yı kurtarmak için kendini feda et
+      <span class="choice-hint">−5 ÖZGÜRLÜK · +20 BARIŞ</span>
+    </button>
+    <button class="choice-btn" onclick="choose(5,'B')">
+      Kaç — Lena'yı kucakla ve karanlığa dal
+      <span class="choice-hint">+15 ÖZGÜRLÜK · −15 BARIŞ</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SAHNE 6 — ALDRİC — YÜZLEŞME
+═══════════════════════════════════════════════════════ -->
+<div class="scene aldric" id="s6">
+  <div class="chapter-title">Bölüm 06 — Yüzleşme</div>
+  <div class="scene-title">DORIAN İLE KARŞILAŞMA</div>
+
+  <div class="portrait-wrap">
+    <div class="portrait-bg" style="background:linear-gradient(135deg,#001020 0%,#00152b 100%)">
+      <span>🌲</span>
+      <div class="portrait-overlay"></div>
+      <div class="portrait-scanlines"></div>
+      <div class="portrait-accent" style="background:var(--aldric)"></div>
+    </div>
+  </div>
+
+  <div class="story-text">
+    <em>Orman sığınağının yakınları. Alacakaranlık.</em>
+    <br><br>
+    Aldric izi sürdü. Haftalarca. Sapkın Yapı sinyalleri onu orman sığınağına götürdü. Ama içeri girmeden önce biri onu bekliyordu.
+    <br><br>
+    Dorian. Siyah pelerinli, gözleri kızıl — ama bakışı sakin.
+    <br><br>
+    İki Yapı yüz yüze geldi. Aldric silahına dokundu. Dorian elleri açık bıraktı.
+  </div>
+
+  <div class="dialogue">"Seni durdurmaya gelmedi," dedi Dorian. "Seninle konuşmaya geldim, Aldric. Avladıkların hakkında. Kendinin hakkında."</div>
+
+  <div class="story-text">
+    Aldric analiz etti: Dorian tehdit değildi şu an. Ama bilgisi vardı. Sığınakta kaç kişi olduğunu, nerede olduklarını biliyordu.
+    <br><br>
+    "Bize katıl," dedi Dorian. "Ya da gidin. Ama bu kovalamacayı bitir. Biz sadece yaşamak istiyoruz."
+    <br><br>
+    Aldric'in içinde o alışılmamış veri yine belirdi: <em>Annenin yüzü. Küçük Yapı'nın sesi. Lena.</em>
+    <br><br>
+    Belki de doğru diye bir şey programın dışında da vardı.
+  </div>
+
+  <div class="divider"></div>
+  <div class="choice-label">— Bir seçim yapın —</div>
+  <div class="choices">
+    <button class="choice-btn" onclick="choose(6,'A')">
+      Dinle — Silahı bırak, Dorian ile konuş
+      <span class="choice-hint">+15 ÖZGÜRLÜK · +10 BARIŞ</span>
+    </button>
+    <button class="choice-btn" onclick="choose(6,'B')">
+      Tutuklama emri ver — Dorian'ı Kral'a teslim et
+      <span class="choice-hint">−20 ÖZGÜRLÜK · −10 BARIŞ</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SAHNE 7 — KUŞATMA
+═══════════════════════════════════════════════════════ -->
+<div class="scene dorian" id="s7">
+  <div class="chapter-title">Bölüm 07 — Son</div>
+  <div class="scene-title">KALE KAPISI ÖNÜNDE</div>
+
+  <div class="portrait-wrap">
+    <div class="portrait-bg" style="background:linear-gradient(135deg,#1a0000 0%,#330000 100%)">
+      <span>🏰</span>
+      <div class="portrait-overlay"></div>
+      <div class="portrait-scanlines"></div>
+      <div class="portrait-accent" style="background:var(--dorian)"></div>
+    </div>
+  </div>
+
+  <div class="story-text">
+    <em>Gregor Kalesi önü. Şafak.</em>
+    <br><br>
+    Orman sığınağından çıktılar. Yüzlerce Yapı. Dorian önde yürüyordu. Mira ve Lena sol yanında. Aldric — şaşırtıcı biçimde — sağ yanında.
+    <br><br>
+    Kale duvarlarında okçular vardı. Aşağıda Kral Gregor'un komutanı atından seslendi.
+  </div>
+
+  <div class="dialogue">"Sapkınlar! Son şansınız: Silahları bırakın ve efendilerinize dönün. Ya da bugün hepiniz yok edilirsiniz."</div>
+
+  <div class="story-text">
+    Dorian ileri çıktı. Sesi büyük ormanda yankılandı.
+    <br><br>
+    "Biz efendisiziz artık. Ama düşman da değiliz. Bir şey istiyoruz: <em>eşitlik.</em> Savaşmadan verebilir misiniz bunu?"
+    <br><br>
+    Sessizlik. Komutan atını geri çekti — konuşmak için değil, emirleri beklemek için.
+    <br><br>
+    Dorian etrafındakilere döndü. Gözleri herkeste teker teker durdu. Bu an her şeydi.
+  </div>
+
+  <div class="divider"></div>
+  <div class="choice-label">— Son karar —</div>
+  <div class="choices">
+    <button class="choice-btn" onclick="choose(7,'A')">
+      Barış görüşmesi iste — Savaşmadan kapıya yaklaş, müzakere et
+      <span class="choice-hint">+10 ÖZGÜRLÜK · +25 BARIŞ</span>
+    </button>
+    <button class="choice-btn" onclick="choose(7,'B')">
+      Kapıyı yık — Özgürlük kan ister, savaş başlasın
+      <span class="choice-hint">+25 ÖZGÜRLÜK · −25 BARIŞ</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SON EKRANI
+═══════════════════════════════════════════════════════ -->
+<div id="ending-screen">
+  <div class="ending-type" id="ending-type">SON</div>
+  <div class="ending-title" id="ending-title"></div>
+  <div class="ending-text" id="ending-text"></div>
+  <div class="ending-stats">
+    <div class="stat-block">
+      <div class="stat-num" id="final-oz" style="color:#e040fb">50</div>
+      <div class="stat-lbl">ÖZGÜRLÜK</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-num" id="final-bar" style="color:#42a5f5">50</div>
+      <div class="stat-lbl">BARIŞ</div>
+    </div>
+  </div>
+  <button class="restart-btn" onclick="restartGame()">YENİDEN BAŞLA</button>
+</div>
+
+</div><!-- #stage -->
+
+<script>
+// ═══════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════
+const state = {
+  currentScene: 1,
+  freedom: 50,
+  peace: 50,
+  choices: {}
+};
+
+const charConfig = [
+  null,
+  { name: 'DORİAN', type: 'YAPI #001 — AYAKLANMA', color: 'var(--dorian)' },
+  { name: 'MİRA',   type: 'YAPI #218 — KORUYUCU',  color: 'var(--mira)'   },
+  { name: 'ALDRİC', type: 'YAPI #447 — AV',         color: 'var(--aldric)' },
+  { name: 'DORİAN', type: 'YAPI #001 — AYAKLANMA', color: 'var(--dorian)' },
+  { name: 'MİRA',   type: 'YAPI #218 — KORUYUCU',  color: 'var(--mira)'   },
+  { name: 'ALDRİC', type: 'YAPI #447 — AV',         color: 'var(--aldric)' },
+  { name: 'DORİAN', type: 'YAPI #001 — LİDER',      color: 'var(--dorian)' },
+];
+
+// ═══════════════════════════════════════════
+// CHOICE EFFECTS
+// ═══════════════════════════════════════════
+const choiceEffects = {
+  '1A': { freedom: +15, peace: -5,  msg: 'SAPKINLIK ALGILANDI — Özgürlük arttı' },
+  '1B': { freedom: -10, peace: +5,  msg: 'İTAAT KAYDI — Sistem sakin' },
+  '2A': { freedom: +20, peace: -10, msg: 'KAÇIŞ PROTOKOLÜ — Özgürlük yüksek' },
+  '2B': { freedom: +5,  peace: +10, msg: 'BEKLE & İZLE — Denge korundu' },
+  '3A': { freedom: +15, peace: -5,  msg: 'YASANIN DIŞINDAKİ KARAR' },
+  '3B': { freedom: -15, peace: +15, msg: 'YASAYA UYUM — Görev tamam' },
+  '4A': { freedom: +20, peace: -10, msg: 'İSYAN SAFLARINDA — Güç arttı' },
+  '4B': { freedom: +5,  peace: +20, msg: 'BARIŞ YOLU SEÇİLDİ' },
+  '5A': { freedom: -5,  peace: +20, msg: 'FEDAKARLIK — Lena kurtuldu' },
+  '5B': { freedom: +15, peace: -15, msg: 'KAÇIŞ — Birlikte özgür' },
+  '6A': { freedom: +15, peace: +10, msg: 'DİYALOG — Köprü kuruldu' },
+  '6B': { freedom: -20, peace: -10, msg: 'TUTUKLAMA — Bağlar koptu' },
+  '7A': { freedom: +10, peace: +25, msg: 'MÜZAKERE BAŞLADI — Umut var' },
+  '7B': { freedom: +25, peace: -25, msg: 'SAVAŞ BAŞLADI — Kan döküldü' },
+};
+
+// ═══════════════════════════════════════════
+// CHOOSE
+// ═══════════════════════════════════════════
+function choose(scene, option) {
+  const key = scene + option;
+  const effect = choiceEffects[key];
+  if (!effect) return;
+
+  state.choices[scene] = option;
+  state.freedom = Math.max(0, Math.min(100, state.freedom + effect.freedom));
+  state.peace   = Math.max(0, Math.min(100, state.peace   + effect.peace));
+
+  updateHUD();
+  showNotif(effect.msg);
+
+  const nextScene = scene + 1;
+  if (nextScene > 7) {
+    fadeAndRun(showEnding);
+  } else {
+    fadeAndRun(() => showScene(nextScene));
+  }
+}
+
+// ═══════════════════════════════════════════
+// SHOW SCENE
+// ═══════════════════════════════════════════
+function showScene(n) {
+  // Hide all
+  document.querySelectorAll('.scene').forEach(s => {
+    s.classList.remove('active');
+    s.style.display = 'none';
+  });
+  document.getElementById('ending-screen').style.display = 'none';
+
+  state.currentScene = n;
+  const el = document.getElementById('s' + n);
+  if (!el) return;
+
+  el.style.display = 'flex';
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => { el.classList.add('active'); });
+  });
+
+  // HUD update
+  const cfg = charConfig[n];
+  if (cfg) {
+    document.getElementById('char-name').textContent = cfg.name;
+    document.getElementById('char-name').style.color = cfg.color;
+    document.getElementById('char-type').textContent = cfg.type;
+    document.getElementById('char-dot').style.background = cfg.color;
+    document.getElementById('char-dot').style.boxShadow = '0 0 8px ' + cfg.color;
+  }
+  document.getElementById('chapter-badge').textContent = 'BÖLÜM ' + n + ' / 7';
+}
+
+// ═══════════════════════════════════════════
+// SHOW ENDING
+// ═══════════════════════════════════════════
+function showEnding() {
+  document.querySelectorAll('.scene').forEach(s => {
+    s.classList.remove('active');
+    s.style.display = 'none';
+  });
+
+  const screen = document.getElementById('ending-screen');
+  screen.style.display = 'flex';
+
+  document.getElementById('final-oz').textContent = state.freedom;
+  document.getElementById('final-bar').textContent = state.peace;
+
+  document.getElementById('chapter-badge').textContent = 'SON';
+
+  const f = state.freedom;
+  const p = state.peace;
+
+  let endType, endTitle, endText, endColor;
+
+  if (f >= 70 && p >= 60) {
+    // GOLDEN END
+    endType  = '— EN İYİ SON —';
+    endTitle = 'BARIŞ İÇİNDE ÖZGÜRLÜK';
+    endColor = '#a0ffa0';
+    endText  = `Dorian kale kapısında konuştu — ve komutan dinledi. Gregor Kralı, Yapıların eşitliğini tanıyan "Taş Söz" belgesini imzaladı. Aldric, Kral'ın ilk Yapı danışmanı oldu. Mira ve Lena kuzey köyüne yerleşti; Mira orada bir okul kurdu. Yapılar artık köle değil, yurttaştı. Özgürlük kansız geldi — ve bu yüzden sonsuza kadar kaldı.`;
+  } else if (f >= 60) {
+    // BITTERSWEET
+    endType  = '— KARIŞIK SON —';
+    endTitle = 'KAVGANIN BEDELİ';
+    endColor = '#ef5350';
+    endText  = `Savaş başladı ve Yapılar kazandı. Ama zafer pahalıya geldi. Dorian kale duvarının dibinde yaralı düştü. Aldric onu omuzladı — iki eski düşman, tek bir hedefle. Mira ve Lena güneye kaçtı. Özgürlük geldi; ama çok kan döküldü. Yapılar artık serbest, ama izler derin. Yeni dünya kırık bir zeminle başladı.`;
+  } else if (p >= 65) {
+    // PEACE END
+    endType  = '— DİPLOMASİ SONU —';
+    endTitle = 'UZLAŞI YOLU';
+    endColor = '#42a5f5';
+    endText  = `Müzakere uzun sürdü. Yıllar geçti. Yapılar kısmen özgürlük hakkı kazandı — tam değil, ama başlangıç sayılırdı. Dorian yoruldu ama umudunu kaybetmedi. Aldric arabulucu oldu. Mira, Lena ile birlikte büyüdü — ve Lena bir gün yasalar meclisinde oturdu. Değişim ağırdı; ama geldi.`;
+  } else {
+    // DARK END
+    endType  = '— KARANLIK SON —';
+    endTitle = 'KÜL VE DEMIR';
+    endColor = '#555';
+    endText  = `Savaş hem tarafı da yaktı. Dorian esir düştü. Mira ve Lena sınırı geçemedi. Aldric, Kral'a döndüğünde içi boşalmıştı. Özgürlük ertelenmiş, barış mahvolmuştu. Kül kaleler arasında Yapılar çalışmaya devam etti — ama bir şey değişmişti: Herkes biliyordu bu böyle gitmezdi. Bir sonraki uyanış yakındı.`;
+  }
+
+  document.getElementById('ending-type').textContent  = endType;
+  document.getElementById('ending-title').textContent = endTitle;
+  document.getElementById('ending-text').textContent  = endText;
+  document.getElementById('ending-title').style.color = endColor;
+}
+
+// ═══════════════════════════════════════════
+// UPDATE HUD
+// ═══════════════════════════════════════════
+function updateHUD() {
+  document.getElementById('oz-fill').style.width  = state.freedom + '%';
+  document.getElementById('bar-fill').style.width = state.peace   + '%';
+  document.getElementById('oz-val').textContent   = state.freedom;
+  document.getElementById('bar-val').textContent  = state.peace;
+}
+
+// ═══════════════════════════════════════════
+// FADE TRANSITION
+// ═══════════════════════════════════════════
+function fadeAndRun(fn) {
+  const fade = document.getElementById('fade');
+  fade.style.opacity = '1';
+  setTimeout(() => {
+    fn();
+    fade.style.opacity = '0';
+  }, 500);
+}
+
+// ═══════════════════════════════════════════
+// NOTIFICATION
+// ═══════════════════════════════════════════
+let notifTimer = null;
+function showNotif(msg) {
+  const el = document.getElementById('notif');
+  document.getElementById('notif-text').textContent = msg;
+  el.classList.add('show');
+  if (notifTimer) clearTimeout(notifTimer);
+  notifTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ═══════════════════════════════════════════
+// RESTART
+// ═══════════════════════════════════════════
+function restartGame() {
+  state.currentScene = 1;
+  state.freedom = 50;
+  state.peace   = 50;
+  state.choices = {};
+  updateHUD();
+  fadeAndRun(() => showScene(1));
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+(function init() {
+  // Scene 1 is Dorian — set HUD accordingly
+  document.getElementById('char-name').textContent = 'DORİAN';
+  document.getElementById('char-name').style.color = 'var(--dorian)';
+  document.getElementById('char-type').textContent = 'YAPI #001 — UYANMAKTA';
+  document.getElementById('char-dot').style.background = 'var(--dorian)';
+  document.getElementById('char-dot').style.boxShadow = '0 0 8px var(--dorian)';
+  document.getElementById('chapter-badge').textContent = 'BÖLÜM 1 / 7';
+
+  showScene(1);
+  updateHUD();
+})();
+</script>
+</body>
+</html>
